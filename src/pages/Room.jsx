@@ -4,7 +4,7 @@ import {
   useState
 } from "react";
 
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import socket from "../services/socket";
 import VideoCard from "../components/VideoCard";
 import ParticipantList from "../components/ParticipationList";
@@ -36,6 +36,7 @@ const ICE_SERVERS = {
 export default function Room() {
 
   const { roomId } = useParams();
+  const navigate = useNavigate();
 
   const localStream = useRef(null);
   const peers = useRef({});
@@ -252,7 +253,7 @@ export default function Room() {
   const leaveRoom = () => {
     Object.values(peers.current).forEach(peer => peer.close());
     localStream.current?.getTracks().forEach(track => track.stop());
-    window.location.href = "/dashboard";
+    navigate("/dashboard");
   };
 
   return (
