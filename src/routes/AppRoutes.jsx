@@ -59,6 +59,16 @@ export default function AppRoutes() {
         }
       />
 
+      {/* Catch-all: redirect unknown routes */}
+      <Route
+        path="*"
+        element={
+          localStorage.getItem("token")
+            ? <Navigate to="/dashboard" replace />
+            : <Navigate to="/" replace />
+        }
+      />
+
     </Routes>
   );
 }
