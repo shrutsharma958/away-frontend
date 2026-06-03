@@ -1,8 +1,10 @@
 import React from 'react'
-
+import { AuthProvider } from './contexts/authContext'
 const App = () => {
   return (
-    <div className='bg-orange-200'>Hello</div>
+    <AuthProvider>
+      <h1>hello</h1>
+    </AuthProvider>
   )
 }
 
