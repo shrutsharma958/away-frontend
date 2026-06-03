@@ -1,7 +1,7 @@
 import {io} from "socket.io-client"
 
 const socket = io(
-    "http://localhost:3000", { // ✅ http not https
+    "https://away-backend-7p25.onrender.com", { // ✅ http not https
     transports: ["websocket"]
 }
 );
