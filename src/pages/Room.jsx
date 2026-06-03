@@ -5,38 +5,30 @@ import {
 } from "react";
 
 import { useParams } from "react-router-dom";
-
 import socket from "../services/socket";
-
 import VideoCard from "../components/VideoCard";
-import ParticipantList from "../components/ParticipantList";
+import ParticipantList from "../components/ParticipationList";
 import ControlBar from "../components/ControlBar";
 
 export default function Room() {
 
   const { roomId } = useParams();
 
-  const localStream =
-    useRef(null);
+  const localStream = useRef(null);
+  const peers = useRef({});
+  const initialized = useRef(false);
 
-  const peers =
-    useRef({});
-
-  const [participants,setParticipants] =
-    useState([]);
-
-  const [remoteStreams,setRemoteStreams] =
-    useState({});
-
-  const [localVideo,setLocalVideo] =
-    useState(null);
+  const [participants, setParticipants] = useState([]);
+  const [remoteStreams, setRemoteStreams] = useState({});
+  const [localVideo, setLocalVideo] = useState(null);
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
 
     initialize();
 
     return () => {
-
       socket.off("participants");
       socket.off("existing-users");
       socket.off("user-joined");
@@ -44,318 +36,143 @@ export default function Room() {
       socket.off("answer");
       socket.off("ice-candidate");
       socket.off("user-left");
-
     };
 
   }, []);
 
   const initialize = async () => {
-
     try {
+      let stream;
 
-      const stream =
-        await navigator.mediaDevices.getUserMedia({
-          video:true,
-          audio:true
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: true
         });
+      } catch (err) {
+        console.log("Camera/mic not available, joining without video:", err.message);
+        stream = new MediaStream();
+      }
 
-      localStream.current =
-        stream;
-
+      localStream.current = stream;
       setLocalVideo(stream);
 
-      const user =
-        JSON.parse(
-          localStorage.getItem("user")
-        );
+      const user = JSON.parse(localStorage.getItem("user"));
 
-      socket.emit(
-        "join-room",
-        {
-          roomId,
-          name:user.name
-        }
-      );
+      console.log("Joining room:", roomId, "as:", user.name);
 
       registerSocketEvents();
 
-    } catch(err) {
+      socket.emit("join-room", {
+        roomId,
+        name: user.name
+      });
 
-      console.log(err);
-
+    } catch (err) {
+      console.log("INIT ERROR:", err);
     }
   };
 
   const registerSocketEvents = () => {
 
-    socket.on(
-      "participants",
-      (users) => {
-        setParticipants(users);
-      }
-    );
+    socket.on("participants", (users) => {
+      console.log("Participants received:", users);
+      setParticipants(users);
+    });
 
-    socket.on(
-      "existing-users",
-      async (users) => {
-
-        for(const user of users){
-
-          await createOffer(
-            user.socketId
-          );
-
+    socket.on("existing-users", async (users) => {
+      for (const user of users) {
+        if (user.socketId !== socket.id) {
+          await createOffer(user.socketId);
         }
-
       }
-    );
+    });
 
-    socket.on(
-      "user-joined",
-      async ({ socketId }) => {
+    socket.on("user-joined", async ({ socketId }) => {
+      await createOffer(socketId);
+    });
 
-        await createOffer(
-          socketId
-        );
+    socket.on("offer", async ({ offer, sender }) => {
+      const peer = createPeer(sender);
+      await peer.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      socket.emit("answer", { target: sender, answer });
+    });
 
+    socket.on("answer", async ({ answer, sender }) => {
+      const peer = peers.current[sender];
+      if (!peer) return;
+      await peer.setRemoteDescription(new RTCSessionDescription(answer));
+    });
+
+    socket.on("ice-candidate", async ({ candidate, sender }) => {
+      const peer = peers.current[sender];
+      if (!peer) return;
+      await peer.addIceCandidate(new RTCIceCandidate(candidate));
+    });
+
+    socket.on("user-left", (socketId) => {
+      if (peers.current[socketId]) {
+        peers.current[socketId].close();
+        delete peers.current[socketId];
       }
-    );
-
-    socket.on(
-      "offer",
-      async ({
-        offer,
-        sender
-      }) => {
-
-        const peer =
-          createPeer(sender);
-
-        await peer.setRemoteDescription(
-          new RTCSessionDescription(
-            offer
-          )
-        );
-
-        const answer =
-          await peer.createAnswer();
-
-        await peer.setLocalDescription(
-          answer
-        );
-
-        socket.emit(
-          "answer",
-          {
-            target:sender,
-            answer
-          }
-        );
-
-      }
-    );
-
-    socket.on(
-      "answer",
-      async ({
-        answer,
-        sender
-      }) => {
-
-        const peer =
-          peers.current[sender];
-
-        if(!peer) return;
-
-        await peer.setRemoteDescription(
-          new RTCSessionDescription(
-            answer
-          )
-        );
-
-      }
-    );
-
-    socket.on(
-      "ice-candidate",
-      async ({
-        candidate,
-        sender
-      }) => {
-
-        const peer =
-          peers.current[sender];
-
-        if(!peer) return;
-
-        await peer.addIceCandidate(
-          new RTCIceCandidate(
-            candidate
-          )
-        );
-
-      }
-    );
-
-    socket.on(
-      "user-left",
-      (socketId) => {
-
-        if(
-          peers.current[socketId]
-        ){
-
-          peers.current[socketId]
-            .close();
-
-          delete peers.current[
-            socketId
-          ];
-
-        }
-
-        setRemoteStreams(
-          prev => {
-
-            const updated =
-              { ...prev };
-
-            delete updated[
-              socketId
-            ];
-
-            return updated;
-
-          }
-        );
-
-      }
-    );
+      setRemoteStreams(prev => {
+        const updated = { ...prev };
+        delete updated[socketId];
+        return updated;
+      });
+    });
   };
 
-  const createPeer = (
-    socketId
-  ) => {
+  const createPeer = (socketId) => {
+    const peer = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
 
-    const peer =
-      new RTCPeerConnection({
-        iceServers:[
-          {
-            urls:
-            "stun:stun.l.google.com:19302"
-          }
-        ]
-      });
+    localStream.current.getTracks().forEach(track => {
+      peer.addTrack(track, localStream.current);
+    });
 
-    localStream.current
-      .getTracks()
-      .forEach(track => {
+    peer.onicecandidate = (event) => {
+      if (event.candidate) {
+        socket.emit("ice-candidate", {
+          target: socketId,
+          candidate: event.candidate
+        });
+      }
+    };
 
-        peer.addTrack(
-          track,
-          localStream.current
-        );
+    peer.ontrack = (event) => {
+      const stream = event.streams[0];
+      setRemoteStreams(prev => ({ ...prev, [socketId]: stream }));
+    };
 
-      });
-
-    peer.onicecandidate =
-      (event) => {
-
-        if(event.candidate){
-
-          socket.emit(
-            "ice-candidate",
-            {
-              target:socketId,
-              candidate:
-                event.candidate
-            }
-          );
-
-        }
-
-      };
-
-    peer.ontrack =
-      (event) => {
-
-        const stream =
-          event.streams[0];
-
-        setRemoteStreams(
-          prev => ({
-            ...prev,
-            [socketId]:stream
-          })
-        );
-
-      };
-
-    peers.current[
-      socketId
-    ] = peer;
-
+    peers.current[socketId] = peer;
     return peer;
   };
 
-  const createOffer =
-    async (socketId) => {
-
-      const peer =
-        createPeer(socketId);
-
-      const offer =
-        await peer.createOffer();
-
-      await peer.setLocalDescription(
-        offer
-      );
-
-      socket.emit(
-        "offer",
-        {
-          target:socketId,
-          offer
-        }
-      );
-    };
+  const createOffer = async (socketId) => {
+    const peer = createPeer(socketId);
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    socket.emit("offer", { target: socketId, offer });
+  };
 
   const toggleMic = () => {
-
-    const audioTrack =
-      localStream.current
-        .getAudioTracks()[0];
-
-    audioTrack.enabled =
-      !audioTrack.enabled;
+    const audioTrack = localStream.current.getAudioTracks()[0];
+    if (audioTrack) audioTrack.enabled = !audioTrack.enabled;
   };
 
   const toggleCamera = () => {
-
-    const videoTrack =
-      localStream.current
-        .getVideoTracks()[0];
-
-    videoTrack.enabled =
-      !videoTrack.enabled;
+    const videoTrack = localStream.current.getVideoTracks()[0];
+    if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
   };
 
   const leaveRoom = () => {
-
-    Object.values(
-      peers.current
-    ).forEach(peer =>
-      peer.close()
-    );
-
-    localStream.current
-      ?.getTracks()
-      .forEach(track =>
-        track.stop()
-      );
-
-    window.location.href =
-      "/dashboard";
+    Object.values(peers.current).forEach(peer => peer.close());
+    localStream.current?.getTracks().forEach(track => track.stop());
+    window.location.href = "/dashboard";
   };
 
   return (
@@ -365,61 +182,46 @@ export default function Room() {
         Room : {roomId}
       </h1>
 
+      <div className="mb-6 flex items-center justify-center gap-3">
+        <p className="text-slate-400">Room ID:</p>
+        <span className="rounded-lg bg-slate-700 px-4 py-2 font-mono text-white">
+          {roomId}
+        </span>
+        <button
+          onClick={() => {
+            navigator.clipboard.writeText(roomId);
+            alert("Room ID copied!");
+          }}
+          className="rounded-lg bg-blue-600 px-4 py-2 text-white"
+        >
+          Copy
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
 
         <div className="lg:col-span-3">
-
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-            <VideoCard
-              stream={localVideo}
-              muted={true}
-              name="You"
-            />
+            <VideoCard stream={localVideo} muted={true} name="You" />
 
-            {
-              Object.entries(
-                remoteStreams
-              ).map(
-                ([id,stream]) => (
-
-                  <VideoCard
-                    key={id}
-                    stream={stream}
-                    muted={false}
-                    name={id}
-                  />
-
-                )
-              )
-            }
+            {Object.entries(remoteStreams).map(([id, stream]) => (
+              <VideoCard key={id} stream={stream} muted={false} name={id} />
+            ))}
 
           </div>
-
         </div>
 
-        <ParticipantList
-          participants={
-            participants
-          }
-        />
+        <ParticipantList participants={participants} />
 
       </div>
 
       <div className="mt-6 flex justify-center">
-
         <ControlBar
-          toggleMic={
-            toggleMic
-          }
-          toggleCamera={
-            toggleCamera
-          }
-          leaveRoom={
-            leaveRoom
-          }
+          toggleMic={toggleMic}
+          toggleCamera={toggleCamera}
+          leaveRoom={leaveRoom}
         />
-
       </div>
 
     </div>

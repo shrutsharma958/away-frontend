@@ -1,9 +1,8 @@
 import {io} from "socket.io-client"
 
 const socket = io(
-    "https://localhost:3000",
-    {
-        transports:["websocket"]
-    }
+    "http://localhost:3000", { // ✅ http not https
+    transports: ["websocket"]
+}
 );
 export default socket;

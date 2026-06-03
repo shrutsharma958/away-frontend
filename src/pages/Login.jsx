@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../contexts/authContext";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -42,7 +42,7 @@ export default function Login() {
         </h1>
 
         <input
-          className="mb-4 w-full rounded-lg p-3"
+          className="mb-4 w-full rounded-lg bg-slate-700 p-3 text-white placeholder-slate-400"
           placeholder="Email"
           value={email}
           onChange={(e)=>
@@ -52,7 +52,7 @@ export default function Login() {
 
         <input
           type="password"
-          className="mb-4 w-full rounded-lg p-3"
+          className="mb-4 w-full rounded-lg bg-slate-700 p-3 text-white placeholder-slate-400"
           placeholder="Password"
           value={password}
           onChange={(e)=>

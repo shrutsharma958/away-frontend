@@ -55,7 +55,7 @@ export default function Register() {
         </h1>
 
         <input
-          className="mb-4 w-full rounded-lg p-3"
+          className="mb-4 w-full rounded-lg bg-slate-700 p-3 text-white placeholder-slate-400"
           placeholder="Name"
           onChange={(e)=>
             setName(e.target.value)
@@ -63,7 +63,7 @@ export default function Register() {
         />
 
         <input
-          className="mb-4 w-full rounded-lg p-3"
+          className="mb-4 w-full rounded-lg bg-slate-700 p-3 text-white placeholder-slate-400"
           placeholder="Email"
           onChange={(e)=>
             setEmail(e.target.value)
@@ -72,7 +72,7 @@ export default function Register() {
 
         <input
           type="password"
-          className="mb-4 w-full rounded-lg p-3"
+          className="mb-4 w-full rounded-lg bg-slate-700 p-3 text-white placeholder-slate-400"
           placeholder="Password"
           onChange={(e)=>
             setPassword(e.target.value)

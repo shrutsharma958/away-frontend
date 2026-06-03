@@ -1,11 +1,15 @@
-import React from 'react'
-import { AuthProvider } from './contexts/authContext'
-const App = () => {
+import { BrowserRouter } from "react-router-dom";
+import AppRoutes from "./routes/AppRoutes";
+import { AuthProvider } from "./contexts/authContext";
+
+function App() {
   return (
-    <AuthProvider>
-      <h1>hello</h1>
-    </AuthProvider>
-  )
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;

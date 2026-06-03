@@ -1,27 +1,26 @@
-export default function ParticipantList({
-  participants
-}) {
-
-  return (
-    <div className="rounded-xl bg-slate-800 p-4">
-
-      <h2 className="mb-4 text-white">
-        Participants
-      </h2>
-
-      {
-        participants.map(
-          (user) => (
-            <div
-              key={user.socketId}
-              className="mb-2 rounded bg-slate-700 p-2 text-white"
+export default function ControlBar({ toggleMic, toggleCamera, leaveRoom }) {
+    return (
+        <div className="flex gap-4 rounded-xl bg-slate-800 p-4">
+            <button
+                onClick={toggleMic}
+                className="rounded-lg bg-blue-600 px-6 py-2 text-white"
             >
-              {user.name}
-            </div>
-          )
-        )
-      }
+                Mic
+            </button>
 
-    </div>
-  );
+            <button
+                onClick={toggleCamera}
+                className="rounded-lg bg-blue-600 px-6 py-2 text-white"
+            >
+                Camera
+            </button>
+
+            <button
+                onClick={leaveRoom}
+                className="rounded-lg bg-red-600 px-6 py-2 text-white"
+            >
+                Leave
+            </button>
+        </div>
+    );
 }
